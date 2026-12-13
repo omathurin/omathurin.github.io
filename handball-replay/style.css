@@ -140,3 +140,10 @@ header{display:none}body{padding:5px 10px}
  #u16hand:has([data-show=track]) .scoreline:has(#clock){display:none}
  #modes button,#vol{font-size:12px;padding:3px 6px}
 }
+
+@media(min-width:851px) and (min-height:501px){
+ #viewports[data-show=track] #broadcast,#viewports[data-show=track] #trackinfo{width:min(100%,max(690px,calc((100svh - 370px)*1.7778)))}
+ #u16hand:has([data-show=track]){gap:7px;margin-top:12px}
+ #u16hand:has([data-show=track])>.scoreline:not(:first-child),#u16hand:has([data-show=track])>input,#u16hand:has([data-show=track])>.controls{width:min(100%,max(690px,calc((100svh - 370px)*1.7778)));justify-self:center}
+}
+@media(max-width:370px){.totals div+div{padding-left:6px}.totals b{font-size:13px}.totals span{font-size:10px}}

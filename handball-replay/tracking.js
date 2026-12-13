@@ -1,11 +1,11 @@
 // All motion is precomputed for this clip. The video clock drives every seek and replay.
 window.makeTracker=function({numbers,frames,redraw}){
- const $=id=>document.getElementById(id), lang=document.documentElement.lang;
+ const $=id=>document.getElementById(id), lang=document.documentElement.lang.slice(0,2).toLowerCase();
  const T={
-  en:['Select a player','Unidentified','Goals','7 m','Full match','Clip · est.','Isolate','Tap a player or number to follow them.','Out of view','Possible match','Tracking is approximate. Markers can drift or switch players during overlaps. Names and full-match goals and 7 m conversions come from the team sheets, matched by estimated jersey number. Speed and distance are estimates from the 3D replay.','Player tracking','Team sheets','Jersey unclear'],
-  de:['Spielerin auswählen','Unbekannt','Tore','7 m','Gesamtspiel','Clip · ca.','Nur Auswahl','Zum Verfolgen auf eine Spielerin oder Nummer tippen.','Nicht im Bild','Zuordnung unsicher','Die Markierungen sind Schätzungen. Bei Überschneidungen können sie verrutschen oder die Spielerin wechseln. Namen, Tore und verwandelte Siebenmeter für das gesamte Spiel stammen aus dem Spielbericht. Die Zuordnung beruht auf geschätzten Rückennummern. Tempo und Strecke sind Schätzungen aus der 3D-Ansicht.','Spielerinnen verfolgen','Spielbericht','Nummer unklar'],
-  fr:['Choisir une joueuse','Non identifiée','Buts','7 m','Match entier','Extrait · est.','Isoler','Touchez une joueuse ou son numéro pour la suivre.','Hors champ','Attribution incertaine','Le suivi est approximatif. Les repères peuvent dériver ou changer de joueuse lors des croisements. Les noms, les buts et les jets de 7 m réussis sur le match entier proviennent de la feuille de match, selon les numéros estimés. La vitesse et la distance sont estimées à partir de la reconstitution 3D.','Suivi des joueuses','Feuille de match','Numéro illisible']
- }[lang];
+  en:['Select a player','Unidentified','Goals','7 m','Full match','Clip · est.','Isolate','Tap a player or number to follow them.','Out of view','Possible match','Tracking is approximate. Markers can drift or switch players during overlaps. Names and full-match goals and 7 m conversions come from the team sheets, matched by estimated jersey number. Average speed and distance are estimated from the 3D replay up to the current frame.','Player tracking','Team sheets','Jersey unclear'],
+  de:['Spielerin auswählen','Unbekannt','Tore','7 m','Gesamtspiel','Clip · ca.','Nur Auswahl','Zum Verfolgen auf eine Spielerin oder Nummer tippen.','Nicht im Bild','Zuordnung unsicher','Die Markierungen sind Schätzungen. Bei Überschneidungen können sie verrutschen oder die Spielerin wechseln. Namen, Tore und verwandelte Siebenmeter für das gesamte Spiel stammen aus dem Spielbericht. Die Zuordnung beruht auf geschätzten Rückennummern. Durchschnittstempo und Strecke bis zum aktuellen Bild werden aus der 3D-Ansicht geschätzt.','Spielerinnen verfolgen','Spielbericht','Nummer unklar'],
+  fr:['Choisir une joueuse','Non identifiée','Buts','7 m','Match entier','Extrait · est.','Isoler','Touchez une joueuse ou son numéro pour la suivre.','Hors champ','Attribution incertaine','Le suivi est approximatif. Les repères peuvent dériver ou changer de joueuse lors des croisements. Les noms, les buts et les jets de 7 m réussis sur le match entier proviennent de la feuille de match, selon les numéros estimés. La vitesse moyenne et la distance sont estimées depuis le début de l’extrait à partir de la reconstitution 3D.','Suivi des joueuses','Feuille de match','Numéro illisible']
+ }[lang]||[];
  const red=i=>i>=6&&i<12||i===13;
  const names=['A. Bjelic','F. Freibauer','S. Mathurin','L. Simsek',T[1],'M. Durl','M. Dramac','L. Uvodic','O. Schuch','E. Malkic','S. Jerrahi','E. Rericha','K. Ondracek','A. Lindenthal'];
  const goals=[1,4,3,4,null,2,4,8,10,1,6,1,0,0];
@@ -15,10 +15,10 @@ window.makeTracker=function({numbers,frames,redraw}){
  const info=$('trackinfo'), canvas=$('markers'), ctx=canvas.getContext('2d');
  const source='https://hbat-live.liga.nu/nuScoreLive/#/groups/218565/meetings/90533';
  info.innerHTML='<div class="pick"><select id="who" aria-label="'+T[0]+'"></select><button id="solo" aria-pressed="false">'+T[6]+'</button></div>'+
- '<div class="totals"><div><a target="_blank" rel="noopener noreferrer" href="'+source+'">'+T[4]+' ↗</a><span><b id="goals"></b> '+T[2]+'　<b id="seven"></b> '+T[3]+'</span></div>'+
- '<div><small>'+T[5]+'</small><span><b id="kmh"></b> km/h　<b id="metres"></b> m</span></div></div>'+
+ '<div class="totals"><div><a target="_blank" rel="noopener noreferrer" href="'+source+'">'+T[4]+'</a><span><b id="goals"></b> '+T[2]+'　<b id="seven"></b> '+T[3]+'</span></div>'+
+ '<div><small>'+T[5]+'</small><span><b id="kmh"></b> km/h '+({en:'avg',de:'Ø',fr:'moy.'}[lang])+'　<b id="metres"></b> m</span></div></div>'+
  '<div id="tip"><strong id="trackstatus"></strong><span>'+T[7]+'</span></div>';
- $('tracknote').innerHTML=T[10]+' <a href="'+source+'" target="_blank" rel="noopener noreferrer">'+T[12]+' · nuScore ↗</a>';
+ $('tracknote').innerHTML=T[10]+' <a href="'+source+'" target="_blank" rel="noopener noreferrer">'+T[12]+' · nuScore</a>';
  canvas.setAttribute('aria-label',T[11]);
  const picker=$('who');
  for(const [club,list] of [['St. Pölten',[1,0,2,3,5,4,12]],['Atzgersdorf',[7,8,9,10,6,11,13]]]){
@@ -66,7 +66,7 @@ window.makeTracker=function({numbers,frames,redraw}){
  let lastStatus='';
  function update(t){
   const f=Math.min(2410,Math.floor(t*25+.001)),n=f*14+selected;
-  $('kmh').textContent=fmt.format(speed[n]*3.6);
+  $('kmh').textContent=f>=25?fmt.format(meters[n]*90/f):'–';
   $('metres').textContent=Math.round(meters[n]);
   const W=canvas.clientWidth,H=canvas.clientHeight,ratio=Math.min(devicePixelRatio||1,2.5);
   if(!W||!H)return;
