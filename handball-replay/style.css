@@ -85,3 +85,10 @@ header{display:none}body{padding:5px 10px}
 @media(max-height:500px) and (max-width:750px){
 #u16hand .scoreline:has(#clock){position:static;transform:none}
 }
+
+/* Keep language switching available on phones in landscape. */
+@media(max-height:500px){
+ body{display:flex;flex-direction:column}
+ header{display:flex;order:1;justify-content:center;padding:6px 0;border:0}
+ header>div{display:none}
+}
