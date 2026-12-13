@@ -231,12 +231,16 @@ function toggle(v){
  if(v&&playBtn.disabled)return; if(v&&t>=D-.01)go(0);
  playing=v;dirty=true;
  if(v){video.playbackRate=rate;video.play().catch(e=>{if(e.name!=='AbortError')toggle(false)})}
- else video.pause();
+ else {
+  video.pause();
+  if(video.readyState && !video.seeking) t=clamp(video.currentTime,0,D);
+  update();
+ }
  $('play').textContent=v?'Pause':(fr?'Lecture':'Abspielen');
 }
 video.onended=()=>{t=D;toggle(false)};
 video.onseeked=()=>{dirty=true};
-video.onpause=()=>{if(playing&&video.paused&&!video.ended){playing=false;$('play').textContent=(fr?'Lecture':'Abspielen')}};
+video.onpause=()=>{if(playing&&video.paused&&!video.ended)toggle(false)};
 function tick(){
  if(playing&&!video.seeking){t=clamp(video.currentTime,0,D);dirty=true}
  if(dirty)update();
