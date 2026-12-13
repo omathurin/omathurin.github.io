@@ -240,7 +240,7 @@ function toggle(v){
 }
 video.onended=()=>{t=D;toggle(false)};
 video.onseeked=()=>{dirty=true};
-video.onpause=()=>{if(playing&&video.paused&&!video.ended)toggle(false)};
+video.onpause=()=>{if(video.paused&&!video.ended&&!video.seeking)toggle(false)};
 function tick(){
  if(playing&&!video.seeking){t=clamp(video.currentTime,0,D);dirty=true}
  if(dirty)update();
