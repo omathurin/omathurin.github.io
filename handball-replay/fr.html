@@ -1,6 +1,6 @@
 <!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Handball U16W · Atzgersdorf – St. Pölten</title>
 
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="stylesheet" href="style.css?v=5">
 <meta name="robots" content="noindex,nofollow">
 <link rel="alternate" hreflang="de" href="./">
 <link rel="alternate" hreflang="fr" href="fr.html">
@@ -14,7 +14,7 @@
 
 <div class="scoreline">
 <div class="controlbox" id="modes">
-<button id="both" aria-pressed="true">Duo</button><button id="real" aria-pressed="false">Vidéo</button><button id="model" aria-pressed="false">3D</button>
+<button id="both" aria-pressed="true">Duo</button><button id="real" aria-pressed="false">Vidéo</button><button id="model" aria-pressed="false">3D</button><button id="track" aria-pressed="false">Suivi</button>
 </div><button id="vol" aria-pressed="false">Activer le son</button></div>
 <div class="scoreline">
 <span class="byline"><i class="dot"></i><span class="long">Atzgersdorf</span><span class="tiny">ATZ</span> <b id="home">2</b></span>
@@ -22,7 +22,7 @@
 <span class="byline"><b id="away">2</b><span class="long">St. Pölten</span><span class="tiny">STP</span><i class="dot away"></i></span>
 </div>
 <div id="viewports">
-<video id="film" playsinline muted preload="auto" aria-label="Vidéo originale"></video>
+<div id="trackinfo"></div><div id="broadcast"><video id="film" playsinline muted preload="auto" aria-label="Vidéo originale"></video><canvas id="markers" role="img"></canvas></div>
 <canvas id="arena" role="img" aria-label="Terrain interactif. Atzgersdorf en rouge, St. Pölten en blanc. Le A gris indique la position de l’arbitre."></canvas></div>
 <div class="scoreline"><span id="phase">Contre-attaque</span><label for="seek" class="tabular-nums"><span id="elapsed">00:00</span> / 01:36</label></div>
 <input class="form-range" id="seek" type="range" min="0" max="96.44" value="0" step=".001" aria-label="Position dans l’extrait">
@@ -39,4 +39,4 @@
 <details><summary>Commandes et précision de la reconstitution</summary>
 <p>La vidéo et la vue 3D sont synchronisées. Fais glisser le terrain pour le faire pivoter. Utilise la molette ou pince avec deux doigts pour zoomer. Active « Déplacer » pour décaler la vue.</p>
 <p>Les trajectoires des joueuses et du ballon sont estimées. Le A gris représente l’arbitre. Un ? signale un numéro incertain ou illisible. Le score suit l’affichage de la vidéo.</p>
-</details><script src="replay.js?v=4"></script></body></html>
+<p id="tracknote"></p></details><script src="trackdata.js?v=5"></script><script src="tracking.js?v=5"></script><script src="replay.js?v=5"></script></body></html>

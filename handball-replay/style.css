@@ -92,3 +92,51 @@ header{display:none}body{padding:5px 10px}
  header{display:flex;order:1;justify-content:center;padding:6px 0;border:0}
  header>div{display:none}
 }
+
+/* Video player tracking */
+#broadcast{position:relative;width:100%;min-width:0}
+#broadcast video{display:block}
+#u16hand #markers,#trackinfo,#viewports[data-show=model] #broadcast,#viewports[data-show=track] #arena,#u16hand:has([data-show=track]) .controls:last-child{display:none}
+#viewports[data-show=track]{grid-template-columns:minmax(0,1fr);justify-items:center;gap:0}
+#u16hand #viewports[data-show=track] video{max-height:none;border-radius:0 0 12px 12px}
+#viewports[data-show=track] #broadcast,#viewports[data-show=track] #trackinfo{width:min(100%,104svh)}
+#u16hand [data-show=track] #markers{position:absolute;display:block;inset:0;width:100%;height:100%;background:none;touch-action:manipulation;cursor:pointer}
+[data-show=track] #trackinfo{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;padding:11px 14px 8px;gap:6px 12px;border-radius:12px 12px 0 0;border:1px solid #2e4657;background:#132838}
+.pick,.totals{display:flex;align-items:center;gap:7px;flex:auto;min-width:0}
+.pick{flex-basis:290px}
+.pick select{min-width:0;flex:1;background:#0a1a26;font-weight:650}
+.pick select,.pick button{font-size:14px}
+.totals{justify-content:space-evenly;flex-basis:305px}
+.totals div{display:grid;gap:2px;white-space:nowrap;line-height:1.2}
+.totals div+div{padding-left:clamp(10px,2vw,24px);border-left:1px solid #395164}
+.totals a,.totals small{font-size:12px;font-weight:600;color:#b9d1df;margin:0;text-underline-offset:2px}
+.totals span{font-size:12px;font-variant-numeric:tabular-nums;color:#c1d5e0}
+.totals b{font-size:17px;color:white}
+.totals div+div b{color:#d1ff80}
+#tip{width:100%;font-size:12px;color:#c1d5e0}
+#trackstatus{color:#ffda8b}
+#trackstatus:not(:empty){margin-right:10px}
+#tracknote a,.totals a:hover{color:#c9f96a}
+@media(max-width:600px){
+ [data-show=track] #trackinfo{padding:9px 8px 7px;gap:8px}
+ .totals{justify-content:space-around}
+ .totals b{font-size:15px}
+ .totals span,.totals a,.totals small{font-size:11px}
+ .pick select,.pick button{font-size:13px;padding:5px}
+ #modes button,#vol{padding:5px 7px;font-size:13px}
+ #tip{font-size:11px}
+}
+@media(max-height:500px){
+ #viewports[data-show=track] #broadcast,#viewports[data-show=track] #trackinfo{width:min(100%,112svh)}
+ #viewports[data-show=track]{grid-template-columns:minmax(180px,1fr) minmax(0,112svh);align-items:stretch}
+ [data-show=track] #trackinfo{flex-direction:column;justify-content:center;align-content:stretch;flex-wrap:nowrap;gap:5px;padding:6px;border-radius:10px 0 0 10px}
+ #u16hand #viewports[data-show=track] video{border-radius:0 10px 10px 0}
+ .pick,.totals{width:100%;flex:0;flex-wrap:wrap;justify-content:start;gap:5px}
+ .pick select{flex-basis:100%}.pick select,.pick button{padding:3px;font-size:12px}
+ .totals div{display:flex;gap:5px;align-items:baseline;flex-wrap:wrap}
+ .totals div+div{padding:0;border:0}
+ .totals b{font-size:13px}.totals small,.totals a,.totals span{font-size:10px}
+ #tip span{display:none}#tip{font-size:10px}
+ #u16hand:has([data-show=track]) .scoreline:has(#clock){display:none}
+ #modes button,#vol{font-size:12px;padding:3px 6px}
+}
