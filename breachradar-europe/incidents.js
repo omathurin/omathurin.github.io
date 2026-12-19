@@ -1,5 +1,5 @@
 window.RADAR = {
-  "asOf": "2026-12-19",
+  "asOf": "2026-12-20",
   "items": [
     {
       "id": "Decathlon",
