@@ -6,7 +6,18 @@
 <meta name="robots" content="noindex,nofollow">
 <title>BreachRadar Europe • Breach intelligence</title>
 <link rel="icon" href="radar.svg"><link rel="stylesheet" href="style.css">
-<script defer src="markets.js"></script><script defer src="incidents.js"></script><script defer src="app.js"></script>
+<script>
+function loadDashboard() {
+  const version = Math.floor(Date.now()/300000);
+  for (const file of ['markets.js','incidents.js?v='+version,'app.js']) {
+    const script = document.createElement('script');
+    script.async = false;
+    script.src = file;
+    document.head.appendChild(script);
+  }
+}
+document.addEventListener('DOMContentLoaded', loadDashboard, {once:true});
+</script>
 </head>
 <body>
 <header><div class="wrap bar">
