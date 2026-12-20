@@ -50,7 +50,7 @@ const reportMonth=r=>months.indexOf(r.report?.slice(0,7));
 const monthLabel=idx=>date(months[idx]).split(' ')[0]+(idx===4?' · '+asOf.getUTCDate():'');
 const rangeStart=months[0]+'-01';
 const focusReports=()=>{f={...defaults,period:'reports'};page=0;sort='report';dir=-1;measure='cases'};
-const defaults={exposure:'',quarter:'',country:'',period:'',sector:'',type:'',source:'',query:'',only:false};
+const defaults={exposure:'',quarter:'',country:'',period:'',sector:'',type:'',chain:'',source:'',query:'',only:false};
 let f={...defaults,period:'reports'},page=0, sort='report',dir=-1,view='overview',display='map',measure='cases',zoom=1,panX=0,panY=0,lastFocused;
 const modal=$('#drawer');
 $$('[data-icon]').forEach(x=>x.insertAdjacentHTML('afterbegin',ico(x.dataset.icon)));
@@ -58,9 +58,58 @@ const options=(a,label,v)=>`<option value="">${e(label)}</option>`+a.map(([k,t])
 $('#country').innerHTML=options(MARKETS.map(([k,t])=>[k,t]),'All countries');
 $('#period').innerHTML=options([['reports','Last 5 months'],...[...years].reverse().map(y=>[y,y+' cases'])],'All years');
 $('#stamp').innerHTML=ico('clock',14)+' Snapshot · '+date(RADAR.asOf);
+let geography='incidents';
+const network=r=>RADAR.network?.[r.id]||{members:[]};
+const parties=r=>network(r).members;
+const linkedToday=m=>m.linked&&Date.now()>=Date.parse(m.linked)&&Date.now()-Date.parse(m.linked)<86400000;
+const orgMode=()=>geography==='organisations';
+const textMatch=(s,q)=>normal(s).includes(q)||(q.length>=3&&normal(s).replace(/[^a-z0-9]/g,'').includes(q.replace(/[^a-z0-9]/g,''))&&/[a-z0-9]/.test(q));
+const orgMatch=(m,q)=>textMatch(m.name,q);
+const caseText=r=>[r.title,markets[r.country],r.country,r.sector,...r.types,r.id,network(r).provider].join(' ');
+function scoped(r){
+ const q=normal(f.query.trim());
+ const narrow=q&&!textMatch(caseText(r),q);
+ return parties(r).filter(m=>(!orgMode()||!f.country||m.country===f.country)&&(!narrow||orgMatch(m,q)));
+}
+function uniqueOrgs(rs){
+ return [...new Map(rs.flatMap(scoped).map(m=>[m.key,m])).values()];
+}
+function feedBadge(r){
+ const group=network(r),q=normal(f.query.trim());
+ const hits=q?parties(r).filter(m=>orgMatch(m,q)&&!normal(r.title).includes(normal(m.name))):[];
+ const count=group.members.length;
+ const kind=group.provider?'Supply chain':count>1?'Multi-organisation':'';
+ return (hits.length?'<small class="found">'+hits.slice(0,2).map(m=>e(m.name)).join(' · ')+'</small>':'')+
+  (kind?'<small class="via">'+kind+(count>1?' · '+count+' orgs':'')+'</small>':'');
+}
+function organisationBlock(r,highlight){
+ const group=network(r),q=normal(f.query.trim());
+ if(!group.members.length)return '<p class="secondary">Not included in organisation totals · '+e(group.reason||'No named organisation mapped')+'</p>';
+ const score=m=>Number(m.key===highlight)*8+Number(!!q&&orgMatch(m,q))*4+Number(m.country===f.country)*2+Number(!!linkedToday(m));
+ return `<details class="companyPanel" open><summary>Affected organisations <b>${group.members.length}</b></summary>
+ ${group.provider?'<p class="via">Supply chain · '+e(group.provider)+' is the provider and is excluded from this count.</p>':''}
+ ${[...group.members].sort((a,b)=>score(b)-score(a)).map(m=>`<div class="companyLine"><div><strong>${flag(m.country)} ${e(m.name)}</strong>${linkedToday(m)?'<small class="justLinked">New link</small>':''}<small>${e(markets[m.country])} · ${e(m.status)}</small></div>
+ ${ext(m.source,'Source ↗')}${m.detail?'<p>'+e(m.detail)+'</p>':''}</div>`).join('')}
+ </details>`;
+}
+function directory(){
+ const rows=filtered(),orgs=uniqueOrgs(rows).sort((a,b)=>a.name.localeCompare(b.name));
+ dialog('Affected organisations · '+orgs.length,`<p>Distinct named organisations and services in this selection. Includes possible exposure. Open a row to see the incident and evidence.</p>
+ <input id="orgQuery" type="search" aria-label="Find an organisation" placeholder="Find an organisation…" autocomplete="off"><div id="brandResults"></div>`);
+ const update=()=>{
+  const q=normal($('#orgQuery').value.trim());
+  $('#brandResults').innerHTML=orgs.filter(m=>orgMatch(m,q)).map(m=>{
+    const cases=rows.filter(r=>parties(r).some(x=>x.key===m.key));
+    return cases.map(r=>`<button class="updateRow" data-case="${r.id}" data-member="${m.key}"><span>${flag(m.country)} ${e(m.name)}<small>${e(r.title)} · ${e(date(r.report||r.date))}</small></span><small>${e(markets[m.country])} ↗</small></button>`).join('');
+  }).join('')||'<p>No matching organisations in this selection.</p>';
+ };
+ $('#orgQuery').oninput=update;update();
+}
+for(const r of all)if(network(r).label)r.title=network(r).label;
+
 function filtered(ignoreQuarter=false){
  const q=normal(f.query.trim());
- return all.filter(r=>(ignoreQuarter||!f.quarter||(recent()?reportMonth(r)+1:Math.ceil(Number(r.date.slice(5,7))/3))===Number(f.quarter))&&(!f.country||r.country===f.country)&&(recent()?reportMonth(r)>=0:!f.period||r.date.startsWith(f.period))&&(!f.exposure||r.exposure===f.exposure)&&(!f.sector||r.sector===f.sector)&&(!f.type||r.types.some(t=>groups[f.type].test(t)))&&(!f.source||sourceType(r)===f.source)&&(!f.only||saved.has(r.id))&&(!q||normal([r.title,markets[r.country],r.country,r.sector,...r.types,r.id].join(' ')).includes(q)));
+ return all.filter(r=>(ignoreQuarter||!f.quarter||(recent()?reportMonth(r)+1:Math.ceil(Number(r.date.slice(5,7))/3))===Number(f.quarter))&&(!f.country||(orgMode()?scoped(r).length:r.country===f.country))&&(recent()?reportMonth(r)>=0:!f.period||r.date.startsWith(f.period))&&(!f.exposure||r.exposure===f.exposure)&&(!f.sector||r.sector===f.sector)&&(!f.type||r.types.some(t=>groups[f.type].test(t)))&&(!f.source||sourceType(r)===f.source)&&(!f.chain||(f.chain==='Multiple organisations'?parties(r).length>1:!!network(r).provider))&&(!f.only||saved.has(r.id))&&(!q||textMatch(caseText(r),q)||scoped(r).length));
 }
 function change(part){
  zoom=1;
@@ -81,8 +130,8 @@ function render(){
  
  $('#windowInfo').innerHTML=recent()?'<span>'+date(rangeStart)+' – '+date(RADAR.asOf)+' · Report dates · Coverage varies by month' + '</span><button class="link" data-alltime>All years</button>':'<span>Case timeline · Incident month or disclosure month where unavailable</span><button class="link" data-latest>Latest reports</button>';
  const filters=Object.keys(f).filter(k=>f[k]&&!(k==='period'&&recent()));
- $('#active').innerHTML=src||!filters.length?'':filters.map(k=>`<button data-remove="${k}">${e(k==='quarter'?(recent()?monthLabel(+f[k]-1):'Q'+f[k]):k==='country'?markets[f[k]]:k==='only'?'Saved only':k==='query'?'Search · '+f[k]:f[k])}${ico('close',14)}</button>`).join('')+'<button class="link" data-reset>Clear all</button>';
- $('#filters').classList.toggle('on',!!(f.sector||f.type||f.source||f.exposure));
+ $('#active').innerHTML=src||!filters.length?'':filters.map(k=>`<button data-remove="${k}">${e(k==='quarter'?(recent()?monthLabel(+f[k]-1):'Q'+f[k]):k==='country'?(orgMode()?'Organisation · ':'Incident · ')+markets[f[k]]:k==='only'?'Saved only':k==='query'?'Search · '+f[k]:f[k])}${ico('close',14)}</button>`).join('')+'<button class="link" data-reset>Clear all</button>';
+ $('#filters').classList.toggle('on',!!(f.sector||f.type||f.source||f.chain||f.exposure));
  if(src){renderSources();return}
  if(view==='overview'){metrics(rs);map(rs);trend(f.quarter?filtered(true):rs);sectorBars(rs)}
  table(rs);
@@ -95,36 +144,43 @@ function spark(values,id){
  return `<svg class="spark" viewBox="-2 0 116 48" aria-hidden="true"><defs><linearGradient id="sp${id}" x2="0" y2="1"><stop stop-color="currentColor" stop-opacity=".36"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs><path d="${path} L108 48H0Z" fill="url(#sp${id})"/><path d="${path}" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="108" cy="${coords.at(-1)[1]}" r="3" fill="currentColor"/></svg>`;
 }
 function metrics(rs){
- const financial=r=>r.types.some(t=>finance.test(t)),n=rs.filter(financial).length,countries=a=>uniq(a.map(r=>r.country)).length;
+ const financial=r=>r.types.some(t=>finance.test(t)),n=rs.filter(financial).length;
  const cards=[
  ['shield','Tracked incidents',rs.length,'Curated public cases','#ff893e',series(rs,a=>a.length)],
- ['users','Exposed accounts',rs.some(r=>r.accounts)?short(sum(rs)):'—',rs.filter(r=>r.accounts).length+(rs.filter(r=>r.accounts).length===1?' case · ':' cases · ')+hibp,'#52b3ff',series(rs,sum)],
- ['card','Financial data',n,rs.length?Math.round(n/rs.length*100)+'% of tracked incidents':'No matching cases','#b097ff',series(rs,a=>a.filter(financial).length)],
- ['globe','EU countries',countries(rs),'Of 27 member states','#34d5bd',series(rs,countries,true)]];
+ ['db','Exposed accounts',rs.some(r=>r.accounts)?short(sum(rs)):'—',rs.filter(r=>r.accounts).length+(rs.filter(r=>r.accounts).length===1?' case · ':' cases · ')+hibp,'#52b3ff',series(rs,sum)],
+ ['card','Financial data',n,rs.length?Math.round(n/rs.length*100)+'% of tracked incidents':'No matching cases','#b097ff',series(rs,a=>a.filter(financial).length)]];
  if(recent()){
   const byStatus=status=>rs.filter(r=>r.exposure===status).length;
-  cards[0][1]='Cases tracked';cards[0][3]=f.exposure||'All exposure statuses';
-  cards[1]=['users','Reported exposure',byStatus('Reported'),byStatus('Potential')+' potential · '+byStatus('Alleged')+' alleged','#52b3ff',series(rs,a=>a.filter(r=>r.exposure==='Reported').length)];
+  cards[0][1]='Breach incidents';cards[0][3]=f.exposure||'All exposure statuses';
+  cards[1]=['book','Reported exposure',byStatus('Reported'),byStatus('Potential')+' potential · '+byStatus('Alleged')+' alleged','#52b3ff',series(rs,a=>a.filter(r=>r.exposure==='Reported').length)];
   cards[2][3]=rs.filter(financial).filter(r=>r.exposure==='Potential').length+' potential · '+rs.filter(financial).filter(r=>r.exposure==='Reported').length+' reported';
  }
- $('#metrics').innerHTML=cards.map(([icon,title,val,desc,color,series],i)=>`<article class="card kpi" style="--accent:${color}"><div class="k-title"><i>${ico(icon,18)}</i>${title}</div>${i===2?'<button class="quick" aria-label="Filter financial data" title="Filter financial data" data-quick="Financial data"></button>':''}<div class="stat"><strong>${val}</strong>${(!f.period||recent()&&!f.quarter)&&rs.length?spark(series,i):''}</div><div class="secondary">${desc}</div></article>`).join('');
+ const orgs=uniqueOrgs(rs);
+
+ cards.splice(1,0,['users','Affected organisations',orgs.length,'Browse '+uniq(orgs.map(m=>m.country)).length+' EU markets ↗','#43d4bd',series(rs,a=>uniqueOrgs(a).length)]);
+ $('#metrics').innerHTML=cards.map(([icon,title,val,desc,color,series],i)=>`<article class="card kpi" style="--accent:${color}"><div class="k-title"><i>${ico(icon,18)}</i>${title}</div>${i===1?'<button id="directory" aria-label="Browse affected organisations" class="quick"></button>':i===3?'<button class="quick" aria-label="Filter financial data" title="Filter financial data" data-quick="Financial data"></button>':''}<div class="stat"><strong>${val}</strong>${(!f.period||recent()&&!f.quarter)&&rs.length?spark(series,i):''}</div><div class="secondary">${desc}</div></article>`).join('');
 }
 const empty=(msg='No matching incidents')=>`<div class="empty">${ico('search',24)}<b>${msg}</b><button class="link" data-reset>Clear filters</button></div>`;
 const ranks=(rs,prop,keys)=>keys.map(k=>[k,count(rs,prop,k)]).filter(a=>a[1]).sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0]));
 function switches(key,value){$$(`[data-${key}]`).forEach(b=>b.setAttribute('aria-pressed',String(b.dataset[key]===value)))}
 function map(rs){
  switches('display',display);
- const body=$('#mapBody'),list=ranks(rs,'country',Object.keys(markets));
+ switches('geo',geography);
+ const units=orgMode()?uniqueOrgs(rs):rs;
+ const term=orgMode()?'organisation':'incident';
+ const body=$('#mapBody'),list=ranks(units,'country',Object.keys(markets));
+ $('#marketCount').textContent=list.length+' / 27 markets';
+ $('#map').classList.toggle('companies',orgMode());
  if(display==='list'){
- body.innerHTML='<div class="marketlist">'+(list.map(([c,n])=>`<button data-country="${c}"><span>${flag(c)} ${markets[c]}</span><b>${n} ${n===1?'incident':'incidents'}</b></button>`).join('')||empty())+'</div>';return}
+ body.innerHTML='<div class="marketlist">'+(list.map(([c,n])=>`<button data-country="${c}"><span>${flag(c)} ${markets[c]}</span><b>${n} ${term}${n===1?'':'s'}</b></button>`).join('')||empty())+'</div>';return}
  const markers=list.map(([c,n])=>{
  const [,title,x,y]=MARKETS.find(m=>m[0]===c);
- const r=10+Math.sqrt(n)*4.8, msg=title+' · '+n+(n===1?' incident':' incidents');
+ const r=10+Math.sqrt(n)*4.8, msg=title+' · '+n+' '+term+(n===1?'':'s');
  return `<button class="marker ${n>=6?'large':''} c${c}" style="left:${x}%;top:${y}%;--size:${r.toFixed(1)}px" data-country="${c}" data-tip="${msg}" aria-label="${msg}"><i></i><span>${title}</span></button>`
  }).join('');
  body.innerHTML=`<div class="viewport"><div class="geo"><img alt="" src="europe.webp" draggable="false"><span class="ocean">NORTH ATLANTIC</span><span class="ocean med">MEDITERRANEAN SEA</span>${markers}</div></div>
  <div class="zoom"><button data-zoom="1" title="Zoom in" aria-label="Zoom in">${ico('plus')}</button><button data-zoom="-1" title="Zoom out" aria-label="Zoom out">${ico('minus')}</button><button data-zoom="0" title="Reset map" aria-label="Reset map">${ico('reset',16)}</button></div>
- <div class="mapLegend"><span>Incidents</span><i></i><i></i><i></i> Fewer to more</div><small class="credit">Natural Earth</small>${rs.length?'':empty()}`;
+ <div class="mapLegend"><span>${orgMode()?'Organisations':'Incidents'}</span><i></i><i></i><i></i> Fewer to more</div><small class="credit">Natural Earth</small>${units.length?'':empty(orgMode()?'No mapped organisations':'No matching incidents')}`;
  position();
  const vp=$('.viewport');let drag=null,moved=false;
  vp.onpointerdown=ev=>{if(zoom>1){drag=[ev.clientX-panX,ev.clientY-panY];moved=false}};
@@ -220,7 +276,7 @@ function sorted(rs){
 }
 function table(rs){
  const overview=view==='overview',limit=overview?6:15;
- const cols=[['title','Organisation'],['country','Country'],['sector','Sector'],...(recent()?[['report','Reported'],['exposure','Exposure']]:[['date','Case date'],['accounts','HIBP accounts']])];
+ const cols=[['title','Organisation'],['country','Case country'],['sector','Sector'],...(recent()?[['report','Reported'],['exposure','Exposure']]:[['date','Case date'],['accounts','HIBP accounts']])];
  const n=rs.length,pages=Math.ceil(n/limit);
  if(page>=pages)page=0;
  const start=page*limit;
@@ -228,7 +284,7 @@ function table(rs){
  $('#more').hidden=!overview;$('#total').textContent=fmt(n);
  $('#rows').innerHTML=!n?empty(f.only&&!saved.size?'Use the bookmark icon to save an incident':'No matching incidents'):`<div class="tablehead">${cols.map(([key,label])=>`<button data-sort="${key}" aria-label="Sort by ${label}">${label}${key===sort?ico('down',14):''}</button>`).join('')}<span>Exposed data</span></div>`+sorted(rs).slice(start,start+limit).map(r=>{
  const kinds=Object.entries(groups).filter(([,re])=>r.types.some(t=>re.test(t))).map(([k])=>({'Financial data':'Financial','Identity documents & IDs':'Identity','Account credentials':'Credentials','Contact details':'Contact','Dates of birth':'Birth date','Health & insurance':'Health'}[k]));
- return `<div class="trow"><button class="case" data-case="${r.id}"><span class="org">${e(r.title)}${recent()?'<small>'+e(r.sources.find(a=>a[0]!=='Have I Been Pwned')?.[0].split(' · ')[0]||'Have I Been Pwned')+'</small>':(r.exposure==='Alleged'||disputed.includes(r.id))?'<small>Attribution alleged</small>':r.exposure==='Potential'?'<small>Potential exposure</small>':''}</span>
+ return `<div class="trow"><button class="case" data-case="${r.id}"><span class="org">${e(r.title)}${feedBadge(r)}${recent()?'<small>'+e(r.sources.find(a=>a[0]!=='Have I Been Pwned')?.[0].split(' · ')[0]||'Have I Been Pwned')+'</small>':(r.exposure==='Alleged'||disputed.includes(r.id))?'<small>Attribution alleged</small>':r.exposure==='Potential'?'<small>Potential exposure</small>':''}</span>
  <span class="country">${flag(r.country)}${markets[r.country]}</span><span class="sector">${e(r.sector)}</span><span class="when">${recent()?date(r.report).replace(/ [0-9]{4}$/,''):date(r.date)}</span><strong class="accounts">${recent()?'<span class="status '+r.exposure+'">'+r.exposure+'</span>':r.accounts?fmt(r.accounts):'—'}</strong>
  <span class="tags">${(kinds.length?kinds:['Other']).slice(0,2).map(t=>`<small class="tag ${t.split(' ')[0]}">${t}</small>`).join('')}${kinds.length>2?'<small>+'+(kinds.length-2)+'</small>':''}</span></button>${mark(r)}</div>`
  }).join('');
@@ -254,6 +310,9 @@ function latestChanges(){
  return [...byId.values()].reverse();
 }
 const vienna=stamp=>new Date(stamp).toLocaleString('en-GB',{timeZone:'Europe/Vienna',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function newLinks(){
+ return all.flatMap(r=>parties(r).filter(linkedToday).map(m=>({r,m})));
+}
 function activityBar(){
  if(!activity)return;
  const root=$('#activity'),late=!activity.last||Date.now()-Date.parse(activity.last)>7200000;
@@ -263,12 +322,13 @@ function activityBar(){
  root.hidden=view==='sources';
  root.innerHTML=`<div class="pulseInfo ${late?'delayed':''}"><i></i><strong>${late?'Delayed · ':''}${activity.last?'Last collection '+vienna(activity.last)+' Vienna':'No successful poll'}</strong>
  <span>${activity.scanned} checked this run · ${activity.healthy}/${activity.total} healthy</span></div>
- <button id="recentChanges">What’s new · 24h <b>${added} new</b><em>${changes.length-added} updated</em> ${ico('list',14)}</button>`;
+ <button id="recentChanges">What’s new · 24h <b>${added} new</b><em>${changes.length-added} updated</em> ${newLinks().length?'<span class="linkTotal">+'+newLinks().length+' org links</span>':''} ${ico('list',14)}</button>`;
  $('#recentChanges').onclick=showUpdates;
 }
 function showUpdates(){
  const changes=latestChanges();
  dialog('What’s new in 24 hours',`<p>Dashboard changes across all markets. Dates below show when records changed. Original reports may be older.</p>`+
+ (newLinks().length?'<details class="companyPanel"><summary>New organisation links <b>'+newLinks().length+'</b></summary><p>Includes older cases newly linked during research.</p>'+newLinks().map(({r,m})=>`<button class="updateRow" data-case="${r.id}" data-member="${m.key}"><span>${flag(m.country)} ${e(m.name)}<small>${e(r.title)}</small></span><small>${e(m.status)} ↗</small></button>`).join('')+'</details>':'')+
  ['new','updated'].map(kind=>{
   const rows=changes.filter(x=>x.kind===kind);
   return '<h3>'+(kind==='new'?'Added':'Updated')+' · '+rows.length+'</h3>'+
@@ -311,7 +371,7 @@ function dialog(title,content,cls=''){
 }
 modal.onclose=()=>{document.body.classList.remove('locked');if(lastFocused?.isConnected&&document.activeElement===document.body)lastFocused.focus({preventScroll:true})};
 modal.onclick=ev=>{if(ev.target===modal&&ev.clientX<modal.getBoundingClientRect().left)modal.close()};
-function detail(r){
+function detail(r,highlight){
  const has=!!r.accounts;
  const guidance=[];
  if(r.types.some(t=>finance.test(t)))guidance.push('Check payment changes through a trusted channel and review unusual transactions.');
@@ -324,7 +384,8 @@ function detail(r){
  ${(r.exposure==='Alleged'||disputed.includes(r.id))?'<p class="warning">Attribution to the named organisation is alleged.</p>':''}
   ${r.exposure==='Potential'?'<p class="warning">Potential exposure. The notice does not establish that the listed information was taken.</p>':''}
  <p>${e(r.note||'This entry is based on the public HIBP catalogue. The listed data types describe the incident as a whole. Individual accounts may have different exposures.')}</p>
- <h3>Reported data categories</h3><div class="chips">${r.types.map(t=>'<span>'+e(t)+'</span>').join('')}</div>
+ ${organisationBlock(r,highlight)}
+ <h3>Reported data categories</h3>${parties(r).length>1?'<p class="secondary">Across the incident. Exposure varies by organisation.</p>':''}<div class="chips">${r.types.map(t=>'<span>'+e(t)+'</span>').join('')}</div>
  <div class="guidance"><h3>${ico('shield')} Fraud prevention review</h3><p>${guidance.join(' ')}</p><small>Rule-based guidance. No downstream fraud has been inferred.</small></div>
  <h3>Evidence confidence</h3><p>${e(confidence(r))}. Confidence describes the available evidence. Individual exposure may vary.</p>
  ${activity?'<button class="link" id="changesBack">What’s new · 24h</button>':''}
@@ -335,6 +396,7 @@ function method(){
  dialog('Methodology',`<p>Snapshot as of ${date(RADAR.asOf)}. This is a selected history of publicly documented incidents associated with the EU. It cannot measure national breach rates or the probability of fraud.</p>
  <h3>Latest reports</h3><p>Five calendar months including the current snapshot month. Older cases remain in All years. This view uses a dated notice, public report or catalogue entry for each case. The selected date need not be the first public mention. Previous intrusions disclosed in this period qualify. Later catalogue additions for already public older cases are excluded. The original August–December 2026 sample covered December more intensively. The current month can be partial. The monthly figures describe this collection only. The absence of a country means no case in this selection was assigned to it.</p>
  <p><b>Reported</b> means a source describes access, disclosure or copying. The exact fields and scale may remain uncertain. <b>Potential</b> means the source qualifies exposure. <b>Alleged</b> means attribution remains in doubt. Financial and identity filters include potential categories. Use Filters to limit by status.</p>
+ <h3>How organisations are counted</h3><p>We count a named organisation, brand, public body or service once per selection, including potential exposures. A shared supplier is listed separately. Unnamed parties, disputed attribution and outages alone do not count. A single incident can involve several organisations. One organisation can appear in several incidents. This is a minimum documented count, not a census of legal entities.</p><p>Incidents use one country each. Organisations use one documented market or reporting entity per name. Neither identifies where victims live. In Organisations mode, country filters use the organisation market. Sector, data types and exposure filters still describe the incident. A company search narrows the organisation count to matching names when the case itself does not match.</p>
  <h3>What counts as one incident?</h3><p>One case per reviewed event or grouped public notice. Follow-up findings stay with their original case. A record is anchored to one EU market or reporting entity. For example, ARTE is assigned to France once. Markers represent countries, not incident locations or victim residences.</p>
  <h3>Accounts and people</h3><p>Exposed accounts sums the PwnCount field from ${hibp}, with no deduplication between incidents. One person may have multiple accounts. Other source estimates are shown only in the case details. A dash means no comparable account count.</p>
  <h3>Financial data</h3><p>Counts cases listing bank account or card information, payment histories, invoices, income or tax records. This does not imply a financial loss. Filters can overlap. A sector is assigned to the organisation, not its customers.</p>
@@ -344,14 +406,14 @@ function method(){
 }
 function filterDrawer(){
  const c=(k,label,keys,none)=>`<label class="field">${label}<span class="select"><select name="${k}">${options(keys.map(x=>[x,x]),none,f[k])}</select></span></label>`;
- dialog('Filter incidents',`<form id="apply">${recent()?c('exposure','Exposure status',['Reported','Potential','Alleged'],'All statuses'):''}${c('sector','Industry sector',sectors,'All sectors')}${c('type','Exposed data',Object.keys(groups),'All data categories')}${c('source','Evidence type',uniq(all.map(sourceType)),'All sources')}<div class="inline"><button type="button" class="outline" data-reset>Clear all</button><button class="primary" type="submit">Apply filters</button></div></form>`);
+ dialog('Filter incidents',`<form id="apply">${recent()?c('exposure','Exposure status',['Reported','Potential','Alleged'],'All statuses'):''}${c('chain','Organisation links',['Supply chain','Multiple organisations'],'All incidents')}${c('sector','Industry sector',sectors,'All sectors')}${c('type','Exposed data',Object.keys(groups),'All data categories')}${c('source','Evidence type',uniq(all.map(sourceType)),'All sources')}<div class="inline"><button type="button" class="outline" data-reset>Clear all</button><button class="primary" type="submit">Apply filters</button></div></form>`);
  $('#apply').onsubmit=ev=>{ev.preventDefault();const p=Object.fromEntries(new FormData(ev.target));modal.close();change(p)}
 }
 function exportCSV(){
  const records=sorted(filtered());if(!records.length)return;
  const csvCell=x=>{let value=String(x??'');if(/^[=+@\-\t\r]/.test(value))value="'"+value;return '"'+value.replaceAll('"','""')+'"'};
- const rows=[['Case ID','Organisation','Country anchor','Sector','Case period','Selected report date','Exposure status','HIBP accounts (not unique people)','Other reported scale','Exposed categories','Evidence','Source history','Notes','Snapshot','Attribution'],
- ...records.map(r=>[r.id,r.title,markets[r.country],r.sector,r.date,r.report,r.exposure||((r.exposure==='Alleged'||disputed.includes(r.id))?'Alleged':''),r.accounts,r.scale,r.types.join(' | '),sourceType(r),r.sources.map(s=>s.join(' ')).join(' | '),r.note,RADAR.asOf,r.accounts?'Adapted from Have I Been Pwned https://haveibeenpwned.com/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/':'See source history'])];
+ const rows=[['Case ID','Incident','Country anchor','Sector','Case period','Selected report date','Exposure status','HIBP accounts (not unique people)','Other reported scale','Exposed categories','Evidence','Source history','Notes','Snapshot','Attribution','Provider','Affected organisations (all linked to case)','Organisation evidence'],
+ ...records.map(r=>[r.id,r.title,markets[r.country],r.sector,r.date,r.report,r.exposure||((r.exposure==='Alleged'||disputed.includes(r.id))?'Alleged':''),r.accounts,r.scale,r.types.join(' | '),sourceType(r),r.sources.map(s=>s.join(' ')).join(' | '),r.note,RADAR.asOf,r.accounts?'Adapted from Have I Been Pwned https://haveibeenpwned.com/ CC BY 4.0 https://creativecommons.org/licenses/by/4.0/':'See source history',network(r).provider,parties(r).map(m=>m.name+' ['+m.country+', '+m.status+']').join(' | '),parties(r).map(m=>m.name+' '+m.source).join(' | ')])];
  const url=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(csvCell).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));
  const a=document.createElement('a');a.href=url;a.download='BreachRadar-'+(recent()?'reports-from-'+rangeStart+'-to-'+RADAR.asOf:RADAR.asOf)+'.csv';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)
 }
@@ -398,6 +460,8 @@ document.addEventListener('pointerout',hideTip);window.addEventListener('scroll'
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('button');if(!btn)return;
  const d=btn.dataset;hideTip();
+ if(btn.id==='directory')directory();
+ if(d.geo){geography=d.geo;change({})}
  if(btn.id==='changesBack')showUpdates();
  if('close' in d)modal.close();
  if('latest' in d)change({...defaults,period:'reports'});
@@ -408,14 +472,17 @@ document.addEventListener('click',ev=>{
  if(d.measure){measure=d.measure;trend(filtered(true))}
  if(d.zoom){zoom=d.zoom==='0'?1:Math.min(3,Math.max(1,zoom+.5*Number(d.zoom)));position()}
  if(d.country){if($('.expanded'))expand();zoom=1;change({country:d.country===f.country?'':d.country})}
- if(d.browse)browse({country:d.browse});
+ if(d.browse){geography='incidents';browse({country:d.browse})}
  if(d.quarter)change({quarter:f.quarter===d.quarter?'':d.quarter});
  if(d.year)change({period:d.year});
  if(d.quick)change({type:f.type===d.quick?'':d.quick});
  if(d.sector){if(modal.open)modal.close();change({sector:d.sector===f.sector?'':d.sector})}
  if(d.sort){dir=sort===d.sort?-dir:['accounts','date','report'].includes(d.sort)?-1:1;sort=d.sort;page=0;table(filtered())}
  if(d.page){page+=Number(d.page);table(filtered());$('#feed').scrollIntoView({block:'start'})}
- if(d.case)detail(all.find(r=>r.id===d.case));
+ if(d.case){
+  const row=all.find(r=>r.id===d.case);
+  if(row)detail(row,d.member);
+ }
  if(d.save){
  const id=d.save;
  if(saved.has(id))saved.delete(id);else saved.add(id);

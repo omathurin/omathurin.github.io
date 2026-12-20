@@ -337,3 +337,38 @@ dialog::backdrop{background:#030b18a8;backdrop-filter:blur(4px)}
 .updateRow>small{text-align:right;white-space:nowrap}
 #loadChanges{background:var(--orange);color:var(--bg);padding:10px 14px;border-radius:8px;margin-bottom:12px}
 @media(max-width:640px){#activity{font-size:.76rem;gap:7px;padding:11px}.pulseInfo span{width:100%;padding-left:19px}#recentChanges{width:100%;border-top:1px solid var(--line);padding-top:10px;justify-content:space-between;gap:3px}#recentChanges em,#recentChanges b{padding:3px 5px}}
+
+/* Each organisation has one market. The incident layer keeps the original anchors. */
+.mapScope{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 var(--pad) 12px}
+#map .section-title{min-height:0;padding-block:12px 9px}
+.mapScope [data-geo=incidents][aria-pressed=true]{color:#ffba86;background:#462f22}
+.mapScope [data-geo=organisations][aria-pressed=true]{color:#88f5df;background:#133e3c}
+.companies .marker i{border-color:#41dec9aa;background:#42dfbf38;box-shadow:0 0 18px #3be5c940}
+.companies .marker i:before{border-color:#48d6d43b;background:#57e7dd13}
+.companies .marker i:after{background:#45efd1;border-color:#c3fff4;box-shadow:0 0 10px #32ffd1}
+.companies .mapLegend i{background:#45efd1}
+#metrics .kpi:nth-child(2){background:linear-gradient(120deg,#102c35,#101f31);border-color:#225054}
+#metrics .kpi:nth-child(2) .secondary,.linkTotal,.org small.found,.companyLine a{color:#71e6d1}
+#metrics .kpi:nth-child(2) .quick:hover{box-shadow:inset 0 0 0 1px #71e6d1}
+.org small.via,.companyPanel p.via{color:#79cfff}
+.companyPanel{border-radius:11px;background:#0b1725;border:1px solid #293d51;padding:0 15px;margin-top:16px}
+.companyPanel summary{cursor:pointer;padding:14px 0;font-weight:600;font-size:.95rem;color:#deebfc}
+.companyPanel summary b,.justLinked{font-size:.77rem;padding:3px 7px;border-radius:6px;background:#143f3c;color:#79ebd6;margin-left:4px}
+.companyLine{display:grid;grid-template-columns:1fr auto;align-items:center;gap:5px 10px;border-top:1px solid var(--line);font-size:.9rem;padding:13px 0;overflow-wrap:anywhere}
+.companyLine small:not(.justLinked){display:block;margin-top:3px}
+.companyLine a{font-size:.8rem}
+.inside .companyLine p{grid-column:1/-1;margin:0;font-size:.83rem;color:#aec1d9}
+.inside .companyPanel p.via{font-size:.85rem;margin:0 0 10px}
+#orgQuery{display:block;width:100%;border:1px solid #3b5068;background:#091322;border-radius:8px;padding:12px 14px;position:sticky;top:0;z-index:2}
+#recentChanges{flex-wrap:wrap}
+#brandResults button span,.companyPanel button span{overflow-wrap:anywhere;min-width:0}
+@media(max-width:640px){
+ #map:not(.expanded){height:395px}
+ .mapScope{padding-bottom:8px}.mapScope small{font-size:.73rem}
+ #recentChanges{justify-content:flex-start;gap:5px 9px}
+ #recentChanges .linkTotal{flex-basis:100%;text-align:left}
+ #recentChanges svg{display:none}
+ .k-title i{flex-shrink:0}
+ .companyPanel{padding-inline:10px}
+ .mapLegend{font-size:.65rem}
+}

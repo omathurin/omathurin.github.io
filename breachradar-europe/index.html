@@ -5,11 +5,11 @@
 <meta name="theme-color" content="#080f1c">
 <meta name="robots" content="noindex,nofollow">
 <title>BreachRadar Europe • Breach intelligence</title>
-<link rel="icon" href="radar.svg"><link rel="stylesheet" href="style.css?v=3">
+<link rel="icon" href="radar.svg"><link rel="stylesheet" href="style.css?v=4">
 <script>
 function loadDashboard() {
   const version = Math.floor(Date.now()/300000);
-  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=3']) {
+  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=4']) {
     const script = document.createElement('script');
     script.async = false;
     script.src = file;
@@ -42,7 +42,8 @@ document.addEventListener('DOMContentLoaded', loadDashboard, {once:true});
 <section id="metrics" aria-label="Key metrics"></section>
 <div class="panels">
 <section id="map" class="card">
-<div class="section-title"><h2>Geographic distribution</h2><div class="inline"><div class="switch" id="display"><button data-display="map">Map</button><button data-display="list">List</button></div><button id="enlarge" title="Expand map" aria-label="Expand map" data-icon="expand"></button></div></div>
+<div class="section-title"><h2>EU coverage</h2><div class="inline"><div class="switch" id="display"><button data-display="map">Map</button><button data-display="list">List</button></div><button id="enlarge" title="Expand map" aria-label="Expand map" data-icon="expand"></button></div></div>
+<div class="mapScope"><div class="switch" aria-label="Map metric" role="group"><button data-geo="incidents">Incidents</button><button data-geo="organisations">Organisations</button></div><small id="marketCount"></small></div>
 <div id="mapBody"></div>
 </section>
 <div class="charts">
@@ -53,7 +54,7 @@ document.addEventListener('DOMContentLoaded', loadDashboard, {once:true});
 </div>
 <section class="card" id="feed">
 <div class="section-title"><div class="inline"><h2 id="feedTitle">Recent incidents</h2><span class="count" id="total" aria-live="polite"></span></div>
-<div class="inline"><label class="search" data-icon="search"><input type="search" aria-label="Search incidents" placeholder="Search incidents…" id="search" autocomplete="off"></label>
+<div class="inline"><label class="search" data-icon="search"><input type="search" aria-label="Search incidents and organisations" placeholder="Company or incident…" id="search" autocomplete="off"></label>
 <a id="more" class="link" href="#incidents">View all</a></div></div>
 <div id="rows"></div><div id="paging"></div>
 </section>
