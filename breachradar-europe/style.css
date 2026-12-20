@@ -319,3 +319,21 @@ dialog::backdrop{background:#030b18a8;backdrop-filter:blur(4px)}
 #freshness .late{color:#ffb36b}
 .health .evidence small{max-width:48vw}
 @media(max-width:570px){#freshness:not([hidden]){gap:7px 12px;font-size:.75rem} .health .evidence small{max-width:33vw}}
+
+#activity:not([hidden]),.pulseInfo,#recentChanges,.updateRow{display:flex;align-items:center;gap:12px}
+#activity,.updateRow{justify-content:space-between}
+#activity{border:1px solid #264059;border-radius:12px;padding:10px 15px;margin:0 0 16px;background:linear-gradient(100deg,#0d2533,#101d30);font-size:.82rem;flex-wrap:wrap}
+.pulseInfo{flex-wrap:wrap;gap:6px 12px}
+.pulseInfo i{width:7px;height:7px;border-radius:50%;background:#48e4b7;box-shadow:0 0 0 4px #48e4b718}
+.delayed i{background:var(--orange)}
+.pulseInfo span,.updateRow small{color:var(--muted)}
+#recentChanges{font-weight:600;gap:9px;padding:3px 0}
+#recentChanges em,#recentChanges b{font-style:normal;font-weight:600;padding:3px 8px;border-radius:5px}
+#recentChanges b{background:#154039;color:#82f6c6}
+#recentChanges em{background:#183452;color:#90ccff}
+#recentChanges:hover,.updateRow:hover{color:var(--orange)}
+.updateRow{width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line);font-size:.92rem}
+.updateRow small{display:block;font-size:.75rem;margin-top:3px}
+.updateRow>small{text-align:right;white-space:nowrap}
+#loadChanges{background:var(--orange);color:var(--bg);padding:10px 14px;border-radius:8px;margin-bottom:12px}
+@media(max-width:640px){#activity{font-size:.76rem;gap:7px;padding:11px}.pulseInfo span{width:100%;padding-left:19px}#recentChanges{width:100%;border-top:1px solid var(--line);padding-top:10px;justify-content:space-between;gap:3px}#recentChanges em,#recentChanges b{padding:3px 5px}}

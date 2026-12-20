@@ -35,7 +35,7 @@ const normal=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const all=RADAR.items, markets=Object.fromEntries(MARKETS.map(m=>[m[0],m[1]]));
 const uniq=a=>[...new Set(a)], years=uniq(all.map(r=>r.date.slice(0,4))).sort(), sectors=uniq(all.map(r=>r.sector)).sort();
 const hibp=ext('https://haveibeenpwned.com/','Have I Been Pwned');
-const finance=/Bank account|Bank card|credit card|payment histor|Taxation|Income|Credit cards/i;
+const finance=/Bank account|Invoice documents|Bank card|credit card|payment histor|Taxation|Income|Credit cards/i;
 const groups={'Financial data':finance,'Identity documents & IDs':/social security|passport|issued ids|licenses|tax identifiers/i,'Account credentials':/Password|access pins|account credentials/i,'Contact details':/email addresses|phone numbers|physical addresses|contact details/i,'Dates of birth':/dates of birth/i,'Health & insurance':/health|insurance|patient records/i};
 const sum=rs=>rs.reduce((n,r)=>n+(r.accounts||0),0), count=(rs,prop,key)=>rs.filter(r=>r[prop]===key).length;
 const disputed=['Giglio','CTT','Questel','PhoneHouse'];
@@ -68,6 +68,7 @@ function change(part){
 }
 function reset(){change({...defaults,period:recent()?'reports':''})}
 function render(){
+ activityBar();
  const rs=filtered(),src=view==='sources';
  $('#pageTitle').textContent=({sources:'Source directory',overview:recent()?'Latest breach reports':'Breach overview',incidents:'Incident explorer'})[view];
  $('#overview').hidden=view!=='overview';$('#feed').hidden=src;$('#sources').hidden=!src;$('#toolbar').hidden=src;
@@ -234,6 +235,65 @@ function table(rs){
  const caret=$('[data-sort] svg');if(caret&&dir===1)caret.style.transform='rotate(180deg)';
  $('#paging').innerHTML=n?`<span>${start+1}–${Math.min(n,start+limit)} of ${n} ${n===1?'incident':'incidents'}</span>${overview?'<a class="link" href="#incidents">Open explorer</a>':`<div class="inline"><button class="outline" data-page="-1" ${page?'':'disabled'}>Previous</button><button class="outline" data-page="1" ${page+1<pages?'':'disabled'}>Next</button></div>`}`:'';
 }
+const activity=RADAR.activity;
+function confidence(r){
+ if(disputed.includes(r.id)||r.exposure==='Alleged')return 'Limited · attribution disputed';
+ if(r.exposure==='Potential')return 'Moderate · exposure uncertain';
+ if(r.accounts)return 'High · HIBP verified';
+ if(['Public authority','Organisation notice'].includes(r.evidence))return 'High · primary source';
+ return 'Moderate · media reporting';
+}
+function latestChanges(){
+ const byId=new Map();
+ for(const [stamp,kind,id] of activity.events){
+  const age=Date.now()-Date.parse(stamp);
+  if(age<0||age>=86400000)continue;
+  const r=all.find(x=>x.id===id);
+  if(r&&byId.get(id)?.kind!=='new')byId.set(id,{r,kind,stamp});
+ }
+ return [...byId.values()].reverse();
+}
+const vienna=stamp=>new Date(stamp).toLocaleString('en-GB',{timeZone:'Europe/Vienna',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'});
+function activityBar(){
+ if(!activity)return;
+ const root=$('#activity'),late=!activity.last||Date.now()-Date.parse(activity.last)>7200000;
+ const changes=latestChanges(),added=changes.filter(x=>x.kind==='new').length;
+ const button=root.querySelector('button');
+ if(button===document.activeElement)return;
+ root.hidden=view==='sources';
+ root.innerHTML=`<div class="pulseInfo ${late?'delayed':''}"><i></i><strong>${late?'Delayed · ':''}${activity.last?'Last collection '+vienna(activity.last)+' Vienna':'No successful poll'}</strong>
+ <span>${activity.scanned} checked this run · ${activity.healthy}/${activity.total} healthy</span></div>
+ <button id="recentChanges">What’s new · 24h <b>${added} new</b><em>${changes.length-added} updated</em> ${ico('list',14)}</button>`;
+ $('#recentChanges').onclick=showUpdates;
+}
+function showUpdates(){
+ const changes=latestChanges();
+ dialog('What’s new in 24 hours',`<p>Dashboard changes across all markets. Dates below show when records changed. Original reports may be older.</p>`+
+ ['new','updated'].map(kind=>{
+  const rows=changes.filter(x=>x.kind===kind);
+  return '<h3>'+(kind==='new'?'Added':'Updated')+' · '+rows.length+'</h3>'+
+   (rows.map(({r,stamp})=>`<button class="updateRow" data-case="${r.id}"><span>${flag(r.country)} ${e(r.title)}<small>${e(r.exposure||'Reported')} · ${e(confidence(r))}</small></span><small>${vienna(stamp)}<br>Vienna</small></button>`).join('')||'<p>No changes in this category.</p>');
+ }).join('')+'<p>Open any case for its sources. If no records changed, the collection time still shows the last successful scan.</p>');
+}
+if(activity){
+ setInterval(activityBar,60000);
+ // Check only our static public dataset. Keep in-progress work intact.
+ async function checkRelease(){
+  if(document.hidden||modal.open)return;
+  try{
+   const url='incidents.js?v='+Math.floor(Date.now()/300000);
+   const body=await (await fetch(url,{cache:'no-store'})).text();
+   if(!body.startsWith('window.RADAR = '))return;
+   const next=JSON.parse(body.slice(15).trim().replace(/;$/,''));
+   if(Date.parse(next.activity?.checked)>Date.parse(activity.checked)){
+    if(view==='overview'&&!modal.open&&!window.scrollY&&JSON.stringify(f)===JSON.stringify({...defaults,period:'reports'})&&!document.activeElement.matches('input,select,button'))location.reload();
+    else {const b=$('#loadChanges');b.hidden=false;b.onclick=()=>location.reload()}
+   }
+  }catch{}
+ }
+ setInterval(checkRelease,300000);
+}
+
 function renderSources(){
  const nr=all.filter(r=>r.accounts).length;
  $('#sources').innerHTML=`<section class="sourceCards"><article class="card"><h2>${ico('db')} Catalogue · ${nr} cases</h2><p>${hibp} supplies incident dates, account counts and exposed data classes. Classification and country assignments by BreachRadar.</p>${ext('https://haveibeenpwned.com/API/v3','API documentation')} · ${ext('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}</article>
@@ -266,6 +326,8 @@ function detail(r){
  <p>${e(r.note||'This entry is based on the public HIBP catalogue. The listed data types describe the incident as a whole. Individual accounts may have different exposures.')}</p>
  <h3>Reported data categories</h3><div class="chips">${r.types.map(t=>'<span>'+e(t)+'</span>').join('')}</div>
  <div class="guidance"><h3>${ico('shield')} Fraud prevention review</h3><p>${guidance.join(' ')}</p><small>Rule-based guidance. No downstream fraud has been inferred.</small></div>
+ <h3>Evidence confidence</h3><p>${e(confidence(r))}. Confidence describes the available evidence. Individual exposure may vary.</p>
+ ${activity?'<button class="link" id="changesBack">What’s new · 24h</button>':''}
  <h3>Source history</h3>${r.sources.map(([name,d,url])=>`<div class="evidence">${ext(url,name)}<span>${date(d)}</span></div>`).join('')}
  <p class="secondary">${has?'The Have I Been Pwned date indicates catalogue inclusion. It may differ from the incident or disclosure date. The count is specific to the catalogue.':'Dates refer to notices or reporting. The case month may be a disclosure proxy. This case is excluded from HIBP account totals.'}</p>`)
 }
@@ -275,9 +337,9 @@ function method(){
  <p><b>Reported</b> means a source describes access, disclosure or copying. The exact fields and scale may remain uncertain. <b>Potential</b> means the source qualifies exposure. <b>Alleged</b> means attribution remains in doubt. Financial and identity filters include potential categories. Use Filters to limit by status.</p>
  <h3>What counts as one incident?</h3><p>One case per reviewed event or grouped public notice. Follow-up findings stay with their original case. A record is anchored to one EU market or reporting entity. For example, ARTE is assigned to France once. Markers represent countries, not incident locations or victim residences.</p>
  <h3>Accounts and people</h3><p>Exposed accounts sums the PwnCount field from ${hibp}, with no deduplication between incidents. One person may have multiple accounts. Other source estimates are shown only in the case details. A dash means no comparable account count.</p>
- <h3>Financial data</h3><p>Counts cases listing bank account or card information, payment histories, income or tax records. This does not imply a financial loss. Filters can overlap. A sector is assigned to the organisation, not its customers.</p>
+ <h3>Financial data</h3><p>Counts cases listing bank account or card information, payment histories, invoices, income or tax records. This does not imply a financial loss. Filters can overlap. A sector is assigned to the organisation, not its customers.</p>
  <h3>Dates and trends</h3><p>The archive uses the catalogue breach date, which can be approximate. Additional cases use the reported incident period or a disclosure or notification month when specified. Year-only cases are excluded from quarterly charts. Sparklines use months for the report window and years for the archive, with countries shown cumulatively. Years with no sample do not establish an absence of breaches.</p>
- <h3>Sources and checks</h3><p>Catalogue entries must be marked verified by HIBP. Attribution may still be disputed. Public authority and issuer records are reviewed separately. No anonymous notification totals are added. The dashboard contains public metadata only and updates on reviewed releases.</p>
+ <h3>Sources and checks</h3><p>Catalogue entries must be marked verified by HIBP. Attribution may still be disputed. Public authority and issuer records are reviewed separately. No anonymous notification totals are added. Only public metadata is shown. Recent verified, non-sensitive HIBP entries with EU country domains may be added automatically. The domain determines their market. Selected follow-up coverage can be linked automatically using the organisation, incident context, publisher and date. Other candidates require review. The activity panel counts dashboard changes across all markets during the preceding 24 hours. Health reflects the most recent result per endpoint.</p>
  <h3>Credits</h3><p>Adapted from ${hibp} under ${ext('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. Filtering, labels, summaries and grouping are ours. Map from ${ext('https://www.naturalearthdata.com/','Natural Earth')}. Typography by ${ext('Inter-LICENSE.txt','Inter')}.</p>`)
 }
 function filterDrawer(){
@@ -336,6 +398,7 @@ document.addEventListener('pointerout',hideTip);window.addEventListener('scroll'
 document.addEventListener('click',ev=>{
  const btn=ev.target.closest('button');if(!btn)return;
  const d=btn.dataset;hideTip();
+ if(btn.id==='changesBack')showUpdates();
  if('close' in d)modal.close();
  if('latest' in d)change({...defaults,period:'reports'});
  if('alltime' in d)change(defaults);
