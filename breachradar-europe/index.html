@@ -9,7 +9,7 @@
 <script>
 function loadDashboard() {
   const version = Math.floor(Date.now()/300000);
-  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=5']) {
+  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=6']) {
     const script = document.createElement('script');
     script.async = false;
     script.src = file;
