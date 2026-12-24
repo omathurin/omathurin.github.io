@@ -5,11 +5,11 @@
 <meta name="theme-color" content="#080f1c">
 <meta name="robots" content="noindex,nofollow">
 <title>BreachRadar Europe • Breach intelligence</title>
-<link rel="icon" href="radar.svg"><link rel="stylesheet" href="style.css?v=5">
+<link rel="icon" href="radar.svg"><link rel="stylesheet" href="style.css?v=6">
 <script>
 function loadDashboard() {
   const version = Math.floor(Date.now()/300000);
-  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=6']) {
+  for (const file of ['markets.js','incidents.js?v='+version,'app.js?v=7']) {
     const script = document.createElement('script');
     script.async = false;
     script.src = file;
@@ -47,7 +47,7 @@ document.addEventListener('DOMContentLoaded', loadDashboard, {once:true});
 <div id="mapBody"></div>
 </section>
 <div class="charts">
-<section class="card"><div class="section-title"><h2 id="trendTitle">Incident trend</h2><div class="switch" id="measure"><button data-measure="cases">Incidents</button><button data-measure="accounts">Accounts</button></div></div><div id="trend"></div></section>
+<section class="card"><div class="section-title"><h2 id="trendTitle">Incident trend</h2><div class="switch" id="measure"><button data-measure="cases">Incidents</button><button data-measure="accounts">Accounts</button></div></div><div id="trend"></div><p id="trendNote" hidden></p></section>
 <section class="card"><div class="section-title"><h2>Top sectors</h2><button class="link" id="sectorsBtn">View all</button></div><div id="sectors"></div></section>
 </div>
 </div>
@@ -59,7 +59,7 @@ document.addEventListener('DOMContentLoaded', loadDashboard, {once:true});
 <div id="rows"></div><div id="paging"></div>
 </section>
 <div id="sources" hidden></div>
-<footer><span>Curated sample · Data from <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a> and public disclosures.</span><button class="link" id="credits">Coverage &amp; methodology</button></footer>
+<footer><span>Reviewed and automatic cases · Data from <a href="https://haveibeenpwned.com/" target="_blank" rel="noopener noreferrer">Have I Been Pwned</a> and public disclosures.</span><button class="link" id="credits">Coverage &amp; methodology</button></footer>
 </main>
 <dialog id="drawer" aria-labelledby="modalTitle"></dialog>
 <div id="tooltip" role="tooltip" hidden></div><div id="status" role="status" hidden></div>
