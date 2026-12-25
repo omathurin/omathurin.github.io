@@ -332,14 +332,21 @@ dialog::backdrop{background:#030b18a8;backdrop-filter:blur(4px)}
 .pulseInfo span,.updateRow small{color:var(--muted)}
 #recentChanges{font-weight:600;gap:9px;padding:3px 0}
 #recentChanges em,#recentChanges b{font-style:normal;font-weight:600;padding:3px 8px;border-radius:5px}
-#recentChanges b{background:#154039;color:#82f6c6}
+#recentChanges b,#lastCollection b{background:#154039;color:#82f6c6}
+#lastCollection{font-weight:600;padding:3px 0;text-align:left}
+#lastCollection b{font-weight:600;padding:3px 8px;border-radius:5px;margin-left:5px;white-space:nowrap}
 #recentChanges em{background:#183452;color:#90ccff}
-#recentChanges:hover,.updateRow:hover{color:var(--orange)}
+#recentChanges:hover,#lastCollection:hover,.updateRow:hover{color:var(--orange)}
 .updateRow{width:100%;text-align:left;padding:13px 0;border-bottom:1px solid var(--line);font-size:.92rem}
 .updateRow small{display:block;font-size:.75rem;margin-top:3px}
+.spans{display:inline-flex}
+.companyPanel summary b.updated{background:#183452;color:#90ccff}
+.companyPanel .updateRow:last-child{border-bottom:0}
+.updateRow .change.new{color:#82f6c6}
+.updateRow .change.updated{color:#90ccff}
 .updateRow>small{text-align:right;white-space:nowrap}
 #loadChanges{background:var(--orange);color:var(--bg);padding:10px 14px;border-radius:8px;margin-bottom:12px}
-@media(max-width:640px){#activity{font-size:.76rem;gap:7px;padding:11px}.pulseInfo span{width:100%;padding-left:19px}#recentChanges{width:100%;border-top:1px solid var(--line);padding-top:10px;justify-content:space-between;gap:3px}#recentChanges em,#recentChanges b{padding:3px 5px}}
+@media(max-width:640px){#lastCollection{flex:1;min-width:0;justify-content:flex-start}#activity{font-size:.76rem;gap:7px;padding:11px}.pulseInfo span{width:100%;padding-left:19px}#recentChanges{width:100%;border-top:1px solid var(--line);padding-top:10px;justify-content:space-between;gap:3px}#recentChanges em,#recentChanges b{padding:3px 5px}}
 
 /* Each organisation has one market. The incident layer keeps the original anchors. */
 .mapScope{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:0 var(--pad) 12px}
