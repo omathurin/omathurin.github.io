@@ -333,23 +333,44 @@ function activityBar(){
  if(!activity)return;
  const root=$('#activity'),late=!activity.last||Date.now()-Date.parse(activity.last)>7200000;
  const changes=latestChanges(),added=changes.filter(x=>x.kind==='new').length;
- const button=root.querySelector('button');
- if(button===document.activeElement)return;
+ if(root.contains(document.activeElement))return;
+ const run=collections(-Infinity)[0],fresh=run&&Date.parse(run.stamp)===Date.parse(activity.last)?run.cases.filter(x=>x.kind==='new').length:0;
  root.hidden=view==='sources';
- root.innerHTML=`<div class="pulseInfo ${late?'delayed':''}"><i></i><strong>${late?'Delayed · ':''}${activity.last?'Last collection '+vienna(activity.last)+' Vienna':'No successful poll'}</strong>
+ root.innerHTML=`<div class="pulseInfo ${late?'delayed':''}"><i></i>${activity.last?`<button id="lastCollection">${late?'Delayed · ':''}Last collection ${vienna(activity.last)} Vienna <b>${fresh} new</b></button>`:'<strong>No successful poll</strong>'}
  <span>${activity.scanned} checked this run · ${activity.healthy}/${activity.total} healthy</span></div>
  <button id="recentChanges">What’s new · 24h <b>${added} new</b><em>${changes.length-added} updated</em> ${newLinks().length?'<span class="linkTotal">+'+newLinks().length+' org links</span>':''} ${ico('list',14)}</button>`;
- $('#recentChanges').onclick=showUpdates;
+ $('#recentChanges').onclick=()=>{span='day';showUpdates()};
+ if(activity.last)$('#lastCollection').onclick=()=>{span='last';showUpdates()};
 }
+// Changes grouped by the collection that published them, latest first.
+function collections(since){
+ const runs=new Map();
+ for(const [stamp,kind,id] of activity.events){
+  const r=all.find(x=>x.id===id);
+  if(!r||Date.parse(stamp)<since)continue;
+  if(!runs.has(stamp))runs.set(stamp,new Map());
+  const cases=runs.get(stamp);
+  if(cases.get(id)?.kind!=='new')cases.set(id,{r,kind});
+ }
+ return [...runs].map(([stamp,cases])=>({stamp,cases:[...cases.values()]})).sort((x,y)=>Date.parse(y.stamp)-Date.parse(x.stamp));
+}
+function collectionRow({r,kind},stamp){
+ const linked=parties(r).filter(m=>m.linked===stamp&&normal(m.name)!==normal(r.title)).map(m=>m.name);
+ const orgs=linked.length?'<small class="linkTotal">Organisations added · '+e(linked.slice(0,3).join(', '))+(linked.length>3?' +'+(linked.length-3)+' more':'')+'</small>':'';
+ return `<button class="updateRow" data-case="${r.id}"><span>${flag(r.country)} ${e(r.title)}<small>${r.exposure?e(r.exposure)+' · ':''}${r.report?'Report dated '+date(r.report):'Case '+date(r.date)}</small>${orgs}</span><small class="change ${kind}">${kind==='new'?'New':'Updated'}</small></button>`;
+}
+let span='last';
 function showUpdates(){
- const changes=latestChanges();
- dialog('What’s new in 24 hours',`<p>Dashboard changes across all markets. The times below show when records changed. Historical additions can have earlier report dates.</p>`+
- (newLinks().length?'<details class="companyPanel"><summary>New organisation links <b>'+newLinks().length+'</b></summary><p>Includes older cases newly linked during research.</p>'+newLinks().map(({r,m})=>`<button class="updateRow" data-case="${r.id}" data-member="${m.key}"><span>${flag(m.country)} ${e(m.name)}<small>${e(r.title)}</small></span><small>${e(m.status)} ↗</small></button>`).join('')+'</details>':'')+
- ['new','updated'].map(kind=>{
-  const rows=changes.filter(x=>x.kind===kind);
-  return '<h3>'+(kind==='new'?'Added':'Updated')+' · '+rows.length+'</h3>'+
-   (rows.map(({r,stamp})=>`<button class="updateRow" data-case="${r.id}"><span>${flag(r.country)} ${e(r.title)}<small>${e(r.exposure||'Reported')} · ${r.report?'Report '+date(r.report):e(confidence(r))}</small></span><small>${vienna(stamp)}<br>Vienna</small></button>`).join('')||'<p>No changes in this category.</p>');
- }).join('')+'<p>Open any case for its sources. If no records changed, the collection time still shows the last successful scan.</p>');
+ const runs=collections(span==='day'?Date.now()-86400000:-Infinity);
+ const shown=span==='last'?runs.slice(0,1):runs;
+ const quiet=span==='last'&&activity.last&&Date.parse(activity.last)!==Date.parse(runs[0]?.stamp);
+ dialog('Recent collections',`<div class="switch spans" role="group" aria-label="Collections to show">${[['last','Last collection'],['day','24 hours'],['week','7 days']].map(([k,t])=>`<button data-span="${k}" aria-pressed="${k===span}">${t}</button>`).join('')}</div>
+ ${quiet?'<p>The last collection on '+vienna(activity.last)+' changed nothing.'+(runs.length?' This is the latest one that did.':'')+'</p>':''}
+ ${shown.map(({stamp,cases},i)=>{
+  const added=cases.filter(x=>x.kind==='new').length;
+  return `<details class="companyPanel" ${i?'':'open'}><summary>${vienna(stamp)}<b>${added} new</b>${cases.length>added?'<b class="updated">'+(cases.length-added)+' updated</b>':''}</summary>${[...cases].sort((x,y)=>(x.kind==='updated')-(y.kind==='updated')||(y.r.report||'').localeCompare(x.r.report||'')||x.r.title.localeCompare(y.r.title)).map(x=>collectionRow(x,stamp)).join('')}</details>`;
+ }).join('')||(quiet?'':'<p>No changes in this period.</p>')}
+ <p class="secondary">Vienna time, all countries. New means new on this dashboard, so a case can have an earlier report date. Collections without changes are not listed. History covers seven days.</p>`);
 }
 if(activity){
  setInterval(activityBar,60000);
@@ -404,7 +425,7 @@ function detail(r,highlight){
  <h3>Reported data categories</h3>${parties(r).length>1?'<p class="secondary">Across the incident. Exposure varies by organisation.</p>':''}<div class="chips">${r.types.map(t=>'<span>'+e(t)+'</span>').join('')}</div>
  <div class="guidance"><h3>${ico('shield')} Fraud prevention review</h3><p>${guidance.join(' ')}</p><small>Rule-based guidance. No downstream fraud has been inferred.</small></div>
  <h3>Evidence confidence</h3><p>${e(confidence(r))}. Based on ${publishers(r)===1?'one source':publishers(r)+' sources'}. ${automatic(r)?'Published by fixed rules without review. ':''}Confidence describes the available evidence. Individual exposure may vary.</p>
- ${activity?'<button class="link" id="changesBack">What’s new · 24h</button>':''}
+ ${activity?'<button class="link" id="changesBack">Recent collections</button>':''}
  <h3>Source history</h3>${r.sources.map(([name,d,url])=>`<div class="evidence">${ext(url,name)}<span>${date(d)}</span></div>`).join('')}
  <p class="secondary">${has?'The Have I Been Pwned date indicates catalogue inclusion. It may differ from the incident or disclosure date. The count is specific to the catalogue.':'Dates refer to notices or reporting. The case month may be a disclosure proxy. This case is excluded from HIBP account totals.'}</p>`)
 }
@@ -417,7 +438,7 @@ function method(){
  <h3>Accounts and people</h3><p>Exposed accounts sums the PwnCount field from ${hibp}, with no deduplication between incidents. One person may have multiple accounts. Other source estimates are shown only in the case details. A dash means no comparable account count.</p>
  <h3>Financial data</h3><p>Counts cases listing bank account or card information, payment histories, invoices, income or tax records. This does not imply a financial loss. Filters can overlap. A sector is assigned to the organisation, not its customers.</p>
  <h3>Dates and trends</h3><p>The archive uses the catalogue breach date, which can be approximate. Additional cases use the reported incident period or a disclosure or notification month when specified. Year-only cases are excluded from quarterly charts. The report chart uses seven-day groups within one report month and months for the rolling window. Its shaded area starts with the period in which hourly monitoring began, on 19 December 2026. More cases are found since then, so earlier and later periods are not comparable. Years with no sample do not establish an absence of breaches.</p>
- <h3>Sources and checks</h3><p>Catalogue entries must be marked verified by HIBP. Attribution may still be disputed. Public authority and issuer records are reviewed separately. No anonymous notification totals are added. Only public metadata is shown. Recent verified, non-sensitive HIBP entries with EU country domains may be added automatically. The domain determines their market. Cases can also be added automatically from structured breach registers, from two or more publishers naming the same organisation, or from a specialist publisher. They carry an Automatic tag, and Filters can show or hide them. The other cases were selected in a review, in some instances from headlines alone. Automatic cases rest on register fields and headlines, so sector, data fields and scale may be incomplete. Unconfirmed claims, conflicting reports and unclear markets are held back. The activity panel counts dashboard changes across all markets during the preceding 24 hours. Health reflects the most recent result per endpoint.</p>
+ <h3>Sources and checks</h3><p>Catalogue entries must be marked verified by HIBP. Attribution may still be disputed. Public authority and issuer records are reviewed separately. No anonymous notification totals are added. Only public metadata is shown. Recent verified, non-sensitive HIBP entries with EU country domains may be added automatically. The domain determines their market. Cases can also be added automatically from structured breach registers, from two or more publishers naming the same organisation, or from a specialist publisher. They carry an Automatic tag, and Filters can show or hide them. The other cases were selected in a review, in some instances from headlines alone. Automatic cases rest on register fields and headlines, so sector, data fields and scale may be incomplete. Unconfirmed claims, conflicting reports and unclear markets are held back. The activity panel counts dashboard changes across all markets during the preceding 24 hours. Recent collections lists the changes of each collection for seven days. Health reflects the most recent result per endpoint.</p>
  <h3>Credits</h3><p>Adapted from ${hibp} under ${ext('https://creativecommons.org/licenses/by/4.0/','CC BY 4.0')}. Filtering, labels, summaries and grouping are ours. Map from ${ext('https://www.naturalearthdata.com/','Natural Earth')}. Typography by ${ext('Inter-LICENSE.txt','Inter')}.</p>`)
 }
 function filterDrawer(){
@@ -481,6 +502,7 @@ document.addEventListener('click',ev=>{
  if(btn.id==='directory')directory();
  if(d.geo){geography=d.geo;change({})}
  if(btn.id==='changesBack')showUpdates();
+ if(d.span){span=d.span;showUpdates();modal.querySelector(`[data-span="${span}"]`).focus()}
  if('close' in d)modal.close();
  if('latest' in d)change({...defaults,period:'reports'});
  if('alltime' in d)change(defaults);
